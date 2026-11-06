@@ -374,20 +374,21 @@ body.on-about .site-foot { width: calc(100% - 2 * (var(--edge) + 16px)); }
   body:not(.on-about)::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--bg) center / cover; pointer-events: none; }
 }
 
-/* ---------- about page on phones: the prints sit in their own little pile above the text instead of on top of it ---------- */
+/* ---------- about page on phones: each print sits on its own between the paragraphs it belongs to
+   (moved there by the script below), alternating sides; no dragging, so a thumb on a photo still scrolls ---------- */
 @media (max-width: 600px) {
-  .about-body { display: flex; flex-direction: column; min-height: 0; }
-  .about-head { order: 0; margin-bottom: 8px; }
+  .about-body { min-height: 0; }
+  .about-head { margin-bottom: 24px; }
   .about-head .hint { display: none; }
-  .snaps { order: 1; position: relative; inset: auto; height: 330px; margin: 0 0 28px; }
-  .about-text { order: 2; }
-  .loves { order: 3; }
-  .snap { --w: 150px; } .snap--tall { --w: 124px; }
-  .snap figcaption { font-size: 11px; }
-  .snap[data-snap="a"] { left: 0; top: 18px; }
-  .snap[data-snap="d"] { left: auto; right: 4px; top: 6px; }
-  .snap[data-snap="b"] { left: 4%; top: 168px; }
-  .snap[data-snap="c"] { left: 44%; top: 178px; }
+  .snaps { display: none; }
+  .about-text .snap { --w: auto; position: relative; left: auto; top: auto; display: block; width: 64%; margin: 10px 4% 40px auto;
+    cursor: default; touch-action: auto; pointer-events: none;
+    /* Safari smears the page behind big filtered shapes, so on phones the prints get a plain shadow and a clean edge */
+    filter: none; box-shadow: 0 8px 16px rgba(40, 32, 20, .28), 0 1px 3px rgba(40, 32, 20, .3); }
+  .about-text .snap--tall { width: 50%; }
+  .about-text .snap.is-left { margin-left: 4%; margin-right: auto; }
+  .about-text .snap .print::before { filter: none; }
+  .about-text .snap figcaption { font-size: 12px; }
 }
 :root { --bg: url(assets/bg-1.jpg); }
 </style>
@@ -576,12 +577,25 @@ body.on-about .site-foot { width: calc(100% - 2 * (var(--edge) + 16px)); }
   // frames that open their own page
   document.querySelectorAll(".cell[data-href]").forEach((c) => c.addEventListener("click", () => { if ("newtab" in c.dataset) window.open(c.dataset.href, "_blank", "noopener"); else location.href = c.dataset.href; }));
 
+  // phones: each print goes between the paragraphs it belongs to (and back to the pile on a wider screen)
+  (() => {
+    const mq = matchMedia("(max-width: 600px)"), pile = document.querySelector(".snaps");
+    const paras = document.querySelectorAll(".about-text p");
+    const spots = [["a", 1, false], ["b", 2, true], ["c", 4, false], ["d", 5, true]];   // after "I made this website", "In a nutshell", "Next", "Call it the diorama"
+    const place = () => spots.forEach(([k, i, left]) => {
+      const el = document.querySelector(`.snap[data-snap="${k}"]`);
+      el.style.left = el.style.top = "";
+      if (mq.matches) { paras[i].after(el); el.classList.toggle("is-left", left); } else pile.append(el);
+    });
+    place(); mq.addEventListener("change", place);
+  })();
+
   // the prints: drag them anywhere on the page; the one you pick up comes to the front
   (() => {
     let top = 10;
     document.querySelectorAll(".snap").forEach((el) => {
       el.addEventListener("pointerdown", (e) => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || !el.closest(".snaps")) return;
         e.preventDefault(); el.setPointerCapture(e.pointerId);
         const box = el.offsetParent.getBoundingClientRect();
         const dx = e.clientX - box.left - el.offsetLeft, dy = e.clientY - box.top - el.offsetTop;
